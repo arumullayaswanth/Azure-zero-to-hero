@@ -55,6 +55,56 @@ Tier 3 — Data:          mongodb, mysql, redis, rabbitmq     ← internal data 
 - **Redis is stateful.** It holds cart and session data, so the chart runs it as a **StatefulSet** (`redis-statefulset.yaml`) with a **PersistentVolumeClaim**. If the pod restarts, it reattaches to the same Azure Disk and the data survives.
 - The other data stores (`mongodb`, `mysql`, `rabbitmq`) are also stateful in real life. In this chart they run as Deployments for simplicity, so their data is lost if the pod is deleted. That is fine for a demo and not for production.
 
+### Storage — PVC, Storage Class and Azure Disk (from your sketch)
+
+Redis asks for a disk with a **PVC**. The **storage class** decides what kind of Azure disk it gets.
+
+```text
+Redis pod
+   │  "I need 1Gi"
+   ▼
+PVC  (1Gi, ReadWriteOnce, storageClassName: default)
+   │
+   ▼
+Storage class "default"  →  tells Azure what to create
+   │
+   ▼
+Azure Disk (1Gi)  →  attached to the node where redis-0 runs
+```
+
+This is exactly what your chart's `redis-statefulset.yaml` says:
+```yaml
+volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: default
+      resources:
+        requests:
+          storage: 1Gi
+```
+
+**Two kinds of Azure storage for a pod (AWS names in brackets):**
+
+| | **Azure Disk** (like AWS **EBS**) | **Azure Files** (like AWS **EFS**) |
+|---|---|---|
+| What it is | A virtual hard disk | A shared network folder |
+| Used by | One pod at a time | Many pods at the same time |
+| Access mode | `ReadWriteOnce` | `ReadWriteMany` |
+| Speed | Faster | Slower |
+| Best for | Databases (Redis, MySQL) | Shared files (uploads, logs) |
+
+Redis uses an **Azure Disk**, because only one Redis pod needs it and databases want a fast disk. On AKS the `default` storage class creates an Azure Disk.
+
+See it on your cluster:
+```bash
+kubectl get storageclass                 # default, managed-csi, azurefile-csi ...
+kubectl get pvc -n robot-shop            # the Redis claim: 1Gi, Bound
+kubectl get pv                           # the Azure Disk behind it
+```
+The `kubectl get storageclass` output shows the exact class names your AKS version provides, so check it if the Redis pod stays `Pending`.
+
 ### Flow 1 — Request Flow (what happens when a user clicks)
 
 ```text
