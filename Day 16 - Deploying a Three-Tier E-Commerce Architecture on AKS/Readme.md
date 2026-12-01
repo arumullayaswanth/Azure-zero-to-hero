@@ -4,7 +4,6 @@ Deploy **Stan's Robot Shop** (a microservices e-commerce app) to AKS with Helm.
 
 📦 Repo: https://github.com/arumullayaswanth/robot-shop
 
-> The repo README still says "AWS EKS" because it is a fork. Use the `AKS/helm` folder, which is the Azure version.
 
 ---
 
