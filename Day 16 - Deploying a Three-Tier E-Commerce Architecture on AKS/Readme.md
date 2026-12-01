@@ -36,7 +36,133 @@ Tier 3 — Data:          mongodb, mysql, redis, rabbitmq     ← internal data 
 | | `redis` | cart data (StatefulSet with a disk) |
 | | `rabbitmq` | message queue between payment and dispatch |
 
-How the services connect: the browser talks to `web`. Nginx in `web` forwards `/api/...` requests to the right app service by its Kubernetes service name. Each app service talks to its data store by service name, so nothing in tiers 2 and 3 needs a public IP.
+### What Each Service Does (one line each)
+
+| # | Service | One line |
+|---|---------|----------|
+| 1 | **user** | Handles register and login, saves users in MongoDB and keeps sessions in Redis. |
+| 2 | **catalogue** | Returns the list of robots (products) from MongoDB. |
+| 3 | **cart** | Stores each user's shopping cart in Redis. |
+| 4 | **payment** | Takes the payment and puts the order on the RabbitMQ queue. |
+| 5 | **shipping** | Calculates the shipping cost and delivery city using MySQL. |
+| 6 | **dispatch** | Reads orders from RabbitMQ and marks them as shipped. |
+| 7 | **ratings** | A PHP (Apache) service that stores and shows star ratings for each robot, using MySQL. |
+| 8 | **web** | The Nginx front end that users see and that forwards `/api` calls to the services above. |
+
+### Stateless vs Stateful
+
+- **Stateless services** (`user`, `catalogue`, `cart`, `payment`, `shipping`, `ratings`, `dispatch`, `web`) keep nothing on their own disk. They run as **Deployments**, so a pod can be killed and replaced anywhere.
+- **Redis is stateful.** It holds cart and session data, so the chart runs it as a **StatefulSet** (`redis-statefulset.yaml`) with a **PersistentVolumeClaim**. If the pod restarts, it reattaches to the same Azure Disk and the data survives.
+- The other data stores (`mongodb`, `mysql`, `rabbitmq`) are also stateful in real life. In this chart they run as Deployments for simplicity, so their data is lost if the pod is deleted. That is fine for a demo and not for production.
+
+### Flow 1 — Request Flow (what happens when a user clicks)
+
+```text
+Browser
+   │
+   ▼
+ web (Nginx)  ── forwards /api/... by service name
+   │
+   ├── /api/user       → user       → mongodb (accounts) + redis (sessions)
+   ├── /api/catalogue  → catalogue  → mongodb (products)
+   ├── /api/cart       → cart       → redis (cart items)
+   ├── /api/shipping   → shipping   → mysql (cities and costs)
+   ├── /api/ratings    → ratings    → mysql (star ratings)
+   └── /api/payment    → payment    → rabbitmq (order message)
+                                          │
+                                          ▼
+                                      dispatch (reads the message and ships the order)
+```
+
+Checkout, step by step:
+1. The user logs in through `user` (data in MongoDB, session in Redis).
+2. `catalogue` shows the robots and `cart` stores the chosen items in Redis.
+3. `shipping` looks up the delivery cost in MySQL.
+4. `payment` takes the order and puts a message on RabbitMQ.
+5. `dispatch` picks the message up from RabbitMQ and marks the order as shipped.
+
+### Flow 2 — Redis Storage Flow (why Redis is stateful)
+
+```text
+Redis pod (redis-0)
+   │  writes cart/session data
+   ▼
+PersistentVolumeClaim (PVC)   ← "I need a disk"
+   │
+   ▼
+PersistentVolume (PV)         ← the Azure Disk AKS creates for it
+```
+
+If the pod dies:
+```text
+redis-0 deleted → StatefulSet recreates redis-0 → reattaches the SAME PVC → same disk → data still there
+```
+A normal Deployment pod would come back empty. A StatefulSet pod keeps its name and its disk.
+
+Try it:
+```bash
+kubectl get pvc,pv -n robot-shop                 # the Redis claim should be Bound
+kubectl delete pod redis-0 -n robot-shop         # kill the Redis pod
+kubectl get pods -n robot-shop -w                # it comes back as redis-0
+kubectl get pvc -n robot-shop                    # same claim, still Bound
+```
+The pod name may differ in your chart, so check `kubectl get pods -n robot-shop` first.
+
+
+
+---
+
+## Helm vs Kubernetes Manifests
+
+### Why this project uses Helm
+Robot Shop has about 12 services. Helm installs all of them with one command. The Day 14 voting app had only a few files, so plain manifests were enough.
+
+### How Many Files? (from your sketch)
+
+
+| | **K8s manifests** | **Helm** |
+|---|-------------------|----------|
+| Files for 1 environment | 24 (12 deployments + 12 services) | 1 chart: `Chart.yaml` + `templates/` + `values.yaml` |
+| Files for 5 environments | 24 × 5 = **120 files** | The same chart + **5 small values files** |
+| Change the image version in prod | Edit the prod copy of every file that uses it | Change one line in the prod values file |
+| Install | Run `kubectl apply` for each environment's folder | `helm install robot-shop . -f values-prod.yaml` |
+| Risk | Dev and prod files drift apart over time | All environments come from the same templates |
+
+### Side by side
+| | **K8s manifests** | **Helm chart** |
+|---|-------------------|----------------|
+| **What it is** | Fixed YAML files | Templates + `values.yaml` |
+| **Install** | `kubectl apply -f .` | `helm install robot-shop .` |
+| **Change a setting** | Edit the YAML (or use `sed`) | Change one value: `--set image.version=1.2` |
+| **Many environments** | Copy the files for dev, test, prod | Same chart, a different `values.yaml` for each |
+| **Upgrade** | `kubectl apply -f .` again | `helm upgrade` |
+| **Rollback** | Reapply the old files yourself | `helm rollback robot-shop 1` |
+| **Track what is installed** | Nothing built in | `helm list`, `helm history` (a release is saved per install) |
+| **Remove everything** | `kubectl delete -f .` | `helm uninstall robot-shop` |
+| **Learning curve** | Easy | Extra to learn (templates, values) |
+| **Best for** | Small apps, a few files | Many services, many environments |
+### One example from your own repos
+
+**Manifest (Day 14)** — the image name is written straight into the file:
+```yaml
+- image: dockersamples/examplevotingapp_vote
+```
+
+**Helm (this project)** — the file has a blank, and `values.yaml` fills it:
+```yaml
+{{ if .Values.nodeport }}
+type: NodePort
+{{ else }}
+type: LoadBalancer
+{{ end }}
+```
+In plain words: "if `nodeport` is true, make a NodePort. Otherwise make a LoadBalancer." One chart, two results, no file editing.
+
+
+
+
+
+**Remember:** few files, use manifests. Many services, use Helm.
 
 ---
 
