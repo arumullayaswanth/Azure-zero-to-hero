@@ -239,7 +239,20 @@ Reuse the cluster from Day 14 if it still exists:
 ```bash
 az aks list --output table
 ```
-If not, create one. Use a VM size your subscription allows (`Standard_D2s_v4` worked in East US) and register the providers first (Day 14, STEP 7).
+**Console (Azure Portal) steps to create the cluster:**
+1. Portal → search `Kubernetes services` → **+ Create** → **Kubernetes cluster**.
+2. **Basics** tab:
+   - **Resource group**: create new `rg-day16`
+   - **Cluster preset configuration**: **Dev/Test**
+   - **Kubernetes cluster name**: `aks-day16`
+   - **Region**: `East US`
+   - **Node size**: click **Change size** and pick one that isn't greyed out (`Standard_D2s_v4`)
+   - **Node count**: `2`
+3. **Networking** tab: leave the defaults. (You can tick **Enable ingress controller** later, in STEP 9.)
+4. **Review + create** → **Create**. It takes about 10 minutes.
+5. Register the providers first if you get `MissingSubscriptionRegistration` (Day 14, STEP 7).
+
+**Terminal version:** use a VM size your subscription allows (`Standard_D2s_v4` worked in East US) and register the providers first (Day 14, STEP 7).
 ```bash
 az group create --name rg-day16 --location eastus
 az aks create --resource-group rg-day16 --name aks-day16 --location eastus --node-count 2 --node-vm-size Standard_D2s_v4 --generate-ssh-keys
@@ -308,16 +321,28 @@ Register a user, browse the catalogue, add items to the cart and check out. ✅
 ## STEP 9 — (Optional) Expose It with an Application Gateway Ingress
 The repo includes `AKS/helm/ingress.yaml`, which uses `ingressClassName: azure-application-gateway`. Use this if you want a single HTTP entry point with WAF options. Skip it if the LoadBalancer in STEP 8 is enough, because Application Gateway costs extra.
 
-1. Enable the add-on (creates an Application Gateway):
-```bash
-az aks enable-addons --resource-group rg-day16 --name aks-day16 --addons ingress-appgw --appgw-name robot-shop-appgw --appgw-subnet-cidr 10.225.0.0/16
-```
-2. Apply the ingress:
+### Console (Azure Portal) steps
+
+**9.1 Turn on the Application Gateway ingress controller**
+1. Portal → search `Kubernetes services` → open your cluster (`aks-day16`).
+2. Left menu → **Settings** → **Networking**.
+3. Scroll down to **Application Gateway ingress controller**.
+4. Tick ✅ **Enable ingress controller**.
+5. Pick **Create new** application gateway if it asks, and accept the default name and subnet range.
+6. Click **Apply** (bottom left).
+7. Wait about 10 minutes. The portal shows a notification when it finishes. This creates an Application Gateway in the cluster's node resource group (`MC_...`).
+
+**9.2 Apply the ingress**
 ```bash
 kubectl apply -f ingress.yaml
 kubectl get ingress -n robot-shop
 ```
-3. Open the `ADDRESS` shown (the gateway's public IP) at `http://<ADDRESS>`.
+**9.3 Find the address and open it**
+1. Portal → search `Application gateways` → open the new gateway → **Overview**.
+2. Copy the **Frontend public IP address**.
+3. Open `http://<that IP>` in the browser. Allow a few minutes for the backend to show healthy.
+
+Open the `ADDRESS` shown at `http://<ADDRESS>`.
 
 ## STEP 10 — Scale and Test
 ```bash
