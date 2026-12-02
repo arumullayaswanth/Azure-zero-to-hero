@@ -203,7 +203,14 @@ Learn Azure from the basics to real-world Azure DevOps projects through hands-on
 
 ---
 
-## Day 17: Azure Key Vault
+## Day 19: Azure Cloud Watch(Monitor) and Monitoring Services
+
+* Monitoring Overview
+* Setting Up Monitoring in Azure
+
+---
+
+## Day 18: Azure Key Vault
 
 * Secrets Management with Key Vault
 * Security Best Practices
@@ -211,20 +218,20 @@ Learn Azure from the basics to real-world Azure DevOps projects through hands-on
 
 ---
 
-## Day 18: Azure Serverless
+## Day 19: Azure Serverless
 
 * Understanding Azure Serverless Services
 * Going Serverless with Azure
 
 ---
 
-## Day 19: Event-Driven Serverless — Project 6
+## Day 20: Event-Driven Serverless — Project 6
 
 * Creating Azure Functions Triggered by Azure Blob Creation
 
 ---
 
-## Day 20: Managing Azure Resources Using Terraform — Project 7
+## Day 21: Managing Azure Resources Using Terraform — Project 7
 
 * Connecting Azure with Terraform
 * Creating Azure Resources with Terraform
@@ -233,7 +240,7 @@ Learn Azure from the basics to real-world Azure DevOps projects through hands-on
 
 ---
 
-## Day 21: Deploying an 11-Microservices Project to Production — Project 8
+## Day 22: Deploying an 11-Microservices Project to Production — Project 8
 
 * Overview of the 11-Microservices Architecture
 * Containerizing Each Microservice with Docker
