@@ -34,11 +34,12 @@ Learn Azure from the basics to real-world Azure DevOps projects through hands-on
 14. Azure DevOps — CD Setup — Project 4
 15. Azure Kubernetes Service (AKS) — Deep Dive
 16. Deploying a Three-Tier E-Commerce Architecture on AKS — Project 5
-17. Azure Key Vault
-18. Azure Serverless
-19. Event-Driven Serverless — Project 6
-20. Managing Azure Resources Using Terraform — Project 7
-21. Deploying an 11-Microservices Project to Production — Project 8
+17. Azure Cloud Watch(Monitor) and Monitoring Services
+18. Azure Key Vault
+19. Azure Serverless
+20. Event-Driven Serverless — Project 6
+21. Managing Azure Resources Using Terraform — Project 7
+22. Deploying an 11-Microservices Project to Production — Project 8
 
 ---
 
@@ -203,7 +204,7 @@ Learn Azure from the basics to real-world Azure DevOps projects through hands-on
 
 ---
 
-## Day 19: Azure Cloud Watch(Monitor) and Monitoring Services
+## Day 17: Azure Cloud Watch(Monitor) and Monitoring Services
 
 * Monitoring Overview
 * Setting Up Monitoring in Azure
